@@ -671,6 +671,7 @@ public Action PlayerSpawn(Handle timer, DataPack dPack)
 		if (strcmp(event,"player_spawn") == 0)
 		{
 			g_condFlags[iClient] &= ~TF_CONDFLAG_LOSER;
+			g_condFlags[iClient] &= ~TF_CONDFLAG_HEATER;
 		}
 		if (g_bIsMVM)
 		{
@@ -8378,9 +8379,11 @@ public Action updateRing(Handle timer, DataPack pack)
 				if (IsPlayerAlive(i) && GetClientTeam(attacker)!=GetClientTeam(i))
 				{
 					GetEntPropVector(i, Prop_Send, "m_vecOrigin", targetPos);
+					// victimPos[2]+=40; targetPos[2]+=40;
 					float dist = GetVectorDistance(victimPos,targetPos);
 					if (victim != i && dist<=190 && TF2_GetClientTeam(i) != TF2_GetClientTeam(attacker))
 					{
+						hit = false;
 						Handle hndl = TR_TraceRayFilterEx(targetPos, victimPos, MASK_SOLID, RayType_EndPoint, PlayerTraceFilter, i);
 						if (TR_DidHit() == false)
 							hit = true;
@@ -8390,7 +8393,7 @@ public Action updateRing(Handle timer, DataPack pack)
 							char[] class = new char[64];
 							if (IsValidEdict(vic)) GetEdictClassname(vic, class, 64);
 							
-							if (StrEqual(class,"func_respawnroomvisualizer") || !IsValidEdict(vic))
+							if (StrContains(class,"weapon")>-1 || StrContains(class,"ammo")>-1 || StrEqual(class,"func_respawnroomvisualizer") || !IsValidEdict(vic))
 								hit = true;
 						}
 						if (hit)
