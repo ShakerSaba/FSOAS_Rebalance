@@ -86,6 +86,7 @@ float PRESSURE_TIME = 8.0;
 float PRESSURE_FORCE = 2.25;
 float PRESSURE_COST = 33.33;
 float HYPE_COST = 15.0;
+float HEAT_TIME= 6.0;
 #define TF_CONDFLAG_VACCMIN			(1 << 0)
 #define TF_CONDFLAG_VACCMED			(1 << 1)
 #define TF_CONDFLAG_VACCMAX      	(1 << 2)
@@ -181,6 +182,7 @@ public void OnPluginStart()
 	HookEvent("teamplay_capture_blocked", Event_BlockCapture);
 	HookEvent("mvm_wave_complete", Event_WaveComplete);
 	HookEvent("teamplay_round_win", Event_RoundWin);
+	HookEvent("building_healed", Event_BuildingHealed);
 
 	AddCommandListener(PlayerListener,"taunt");
 	AddCommandListener(PlayerListener,"+taunt");
@@ -1626,7 +1628,7 @@ public void TF2Items_OnGiveNamedItem_Post(int iClient, char[] cName, int itemInd
 			//Scorch Shot
 			case 740:
 			{
-				TF2Attrib_SetByDefIndex(item,1,0.75); //damage penalty
+				TF2Attrib_SetByDefIndex(item,1,1.0); //damage penalty
 				// TF2Attrib_SetByDefIndex(item,59,1.0); //self dmg push force decreased
 				TF2Attrib_SetByDefIndex(item,74,0.66); //weapon burn time reduced
 			}
@@ -1685,10 +1687,16 @@ public void TF2Items_OnGiveNamedItem_Post(int iClient, char[] cName, int itemInd
 				TF2Attrib_SetByDefIndex(item,203,1.0); //drop health pack on kill
 				TF2Attrib_SetByDefIndex(item,773,1.35); //deploy time increased
 			}
-			//The Mantreads
+			//Reserve Shooter
 			case 415:
 			{
-				TF2Attrib_SetByDefIndex(item,3,0.5); //clip size penalty
+				TF2Attrib_SetByDefIndex(item,106,0.9); //spread bonus
+			}
+			//Second Banana
+			case 1190:
+			{
+				TF2Attrib_SetByDefIndex(item,249,1.5); //charge recharge rate increased
+				TF2Attrib_SetByDefIndex(item,801,15.0); //item_meter_charge_rate
 			}
 
 			//MELEES
@@ -1710,7 +1718,11 @@ public void TF2Items_OnGiveNamedItem_Post(int iClient, char[] cName, int itemInd
 			//Sun-On-A-Stick
 			case 349:
 			{
-				// TF2Attrib_SetByDefIndex(item,1,1.0); //damage penalty
+				TF2Attrib_SetByDefIndex(item,1,1.0); //damage penalty
+				TF2Attrib_SetByDefIndex(item,1,0.75); //dmg penalty vs nonburning
+				g_holsterMel[iClient] = 1.5;
+				TF2Attrib_SetByDefIndex(item,772,1.0); //holster time increased
+				TF2Attrib_SetByDefIndex(item,5,1.35); //fire rate penalty
 			}
 			//Southern Hospitality
 			case 155:
@@ -1722,10 +1734,9 @@ public void TF2Items_OnGiveNamedItem_Post(int iClient, char[] cName, int itemInd
 			case 327:
 			{
 				TF2Attrib_SetByDefIndex(item,5,1.2); //fire rate penalty
-				TF2Attrib_SetByDefIndex(item,199,1/1.75); //holster speed bonus
 				TF2Attrib_SetByDefIndex(item,412,1.0); //dmg taken increased
 				TF2Attrib_SetByDefIndex(item,781,1.0); //is_a_sword
-				g_holsterMel[iClient] = 1.75;
+				g_holsterMel[iClient] = 1.0;
 				TF2Attrib_SetByDefIndex(item,199,1/1.75); //holster speed bonus
 			}
 			//Persian Persuader
@@ -2067,6 +2078,7 @@ public Action Event_PlayerDeath(Event event, const char[] cName, bool dontBroadc
 						{
 							int heads = GetEntProp(attacker, Prop_Send, "m_iDecapitations");
 							int vicheads = GetEntProp(victim, Prop_Send, "m_iDecapitations");
+							PrintToChat(attacker,"finish %d %d",heads,vicheads);
 							SetEntProp(attacker, Prop_Send, "m_iDecapitations",heads+1+vicheads);
 							RequestFrame(updateHeads,attacker);
 							TF2_AddCondition(attacker,TFCond_SpeedBuffAlly,2.1);
@@ -2148,50 +2160,6 @@ public Action Event_PlayerDeath(Event event, const char[] cName, bool dontBroadc
 						{
 							if (IS_HALLOWEEN) RequestFrame(SpawnSpooky,victim);
 						}
-						case 415: //Reserve Shooter reload on-kill
-						{
-							switch (TF2_GetPlayerClass(attacker))
-							{
-								case TFClass_Soldier:
-								{
-									switch (primaryIndex)
-									{
-										case 441: //cow mangler
-										{
-											float clip = GetEntPropFloat(primary, Prop_Send, "m_flEnergy");
-											SetEntPropFloat(primary, Prop_Send, "m_flEnergy", clip+5>15.0?15.0:clip+5.0);
-										}
-										case 730: //beggars bazooka
-										{
-											int primaryAmmo = GetEntProp(primary, Prop_Send, "m_iPrimaryAmmoType");
-											int ammoCount = GetEntProp(attacker, Prop_Data, "m_iAmmo", _, primaryAmmo);
-											SetEntProp(attacker, Prop_Data, "m_iAmmo", ammoCount+1>20?20:ammoCount+1, _, primaryAmmo);
-										}
-										default:
-										{
-											int iAmmoTable = FindSendPropInfo("CTFWeaponBase", "m_iClip1");
-											int clip = GetEntData(primary, iAmmoTable, 4);
-											int max = 4;
-											switch (primaryIndex)
-											{
-												case 228,1085: max = 3; //black box
-												case 414: max = 5; //liberty launcher
-												case 1104: max = 4 + GetEntProp(attacker, Prop_Send, "m_iDecapitations"); //liberty launcher
-											}
-											SetEntData(primary, iAmmoTable, clip+1>max ? max : clip+1, _, true);
-										}
-									}
-								}
-								case TFClass_Pyro:
-								{
-									int max = 200;
-									if (primaryIndex==1178) max = 40;
-									int primaryAmmo = GetEntProp(primary, Prop_Send, "m_iPrimaryAmmoType");
-									int ammoCount = GetEntProp(attacker, Prop_Data, "m_iAmmo", _, primaryAmmo);
-									SetEntProp(attacker, Prop_Data, "m_iAmmo", ammoCount+(max/5)>max ? max : ammoCount+(max/5), _, primaryAmmo);
-								}
-							}
-						}
 					}
 
 					if (addCharge>0)
@@ -2217,6 +2185,7 @@ public Action Event_PlayerDeath(Event event, const char[] cName, bool dontBroadc
 					{
 						int heads = GetEntProp(attacker, Prop_Send, "m_iDecapitations");
 						int vicheads = GetEntProp(victim, Prop_Send, "m_iDecapitations");
+						PrintToChat(attacker,"bash %d %d",heads,vicheads);
 						SetEntProp(attacker, Prop_Send, "m_iDecapitations",heads+1+vicheads);
 						RequestFrame(updateHeads,attacker);
 						TF2_AddCondition(attacker,TFCond_SpeedBuffAlly,2.1);
@@ -2264,6 +2233,40 @@ public Action Event_PlayerDeath(Event event, const char[] cName, bool dontBroadc
 						SetEntPropFloat(secondary, Prop_Send, "m_flMinicritCharge", secondaryRegen+20.0);
 					}
 				}
+				case 444: //mantreads reload primary on kill during jump
+				{
+					if(g_condFlags[attacker] & TF_CONDFLAG_DIVE)
+					{
+						switch (primaryIndex)
+						{
+							case 441: //cow mangler
+							{
+								float clip = GetEntPropFloat(primary, Prop_Send, "m_flEnergy");
+								SetEntPropFloat(primary, Prop_Send, "m_flEnergy", clip+5>15.0?15.0:clip+5.0);
+							}
+							case 730: //beggars bazooka
+							{
+								int primaryAmmo = GetEntProp(primary, Prop_Send, "m_iPrimaryAmmoType");
+								int ammoCount = GetEntProp(attacker, Prop_Data, "m_iAmmo", _, primaryAmmo);
+								SetEntProp(attacker, Prop_Data, "m_iAmmo", ammoCount+1>20?20:ammoCount+1, _, primaryAmmo);
+							}
+							default:
+							{
+								int iAmmoTable = FindSendPropInfo("CTFWeaponBase", "m_iClip1");
+								int clip = GetEntData(primary, iAmmoTable, 4);
+								int max = 4;
+								switch (primaryIndex)
+								{
+									case 228,1085: max = 3; //black box
+									case 414: max = 5; //liberty launcher
+									case 1104: max = 4 + GetEntProp(attacker, Prop_Send, "m_iDecapitations"); //liberty launcher
+								}
+								SetEntData(primary, iAmmoTable, clip+1>max ? max : clip+1, _, true);
+							}
+						}
+						
+					}
+				}
 			}
 
 			//diamondback, minicrits on kill
@@ -2271,7 +2274,7 @@ public Action Event_PlayerDeath(Event event, const char[] cName, bool dontBroadc
 			{
 				if (customKill == TF_CUSTOM_BACKSTAB)
 				{
-					float time = 5.1;
+					float time = 20.1;
 					if (g_bIsMVM) //add mvm crits on kill
 					{
 						Address addr = TF2Attrib_GetByName(melee, "critboost on kill");
@@ -2281,7 +2284,8 @@ public Action Event_PlayerDeath(Event event, const char[] cName, bool dontBroadc
 							time += value;
 						}
 					}
-					TF2_AddCondition(attacker,TFCond_CritCola,time);
+					g_meterSec[attacker]=time;
+					// TF2_AddCondition(attacker,TFCond_CritCola,time);
 					//reload weapon
 					int max = 4;
 					int iAmmoTable = FindSendPropInfo("CTFWeaponBase", "m_iClip1");
@@ -2321,6 +2325,8 @@ public Action Event_PlayerDeath(Event event, const char[] cName, bool dontBroadc
 				}
 				case 132,266,482,1082: //eyelander
 				{
+					int heads = GetEntProp(attacker, Prop_Send, "m_iDecapitations");
+					SetEntProp(attacker, Prop_Send, "m_iDecapitations", heads);
 					RequestFrame(updateHeads,attacker);
 				}
 				case 356: //Kunai health on kill
@@ -2443,50 +2449,7 @@ public Action Event_PlayerDeath(Event event, const char[] cName, bool dontBroadc
 				{
 					if ((IS_HALLOWEEN) && attacker!=victim) RequestFrame(SpawnSpooky,victim);
 				}
-				case 415: //Reserve Shooter reload on-kill
-				{
-					switch (TF2_GetPlayerClass(attacker))
-					{
-						case TFClass_Soldier:
-						{
-							switch (primaryIndex)
-							{
-								case 441: //cow mangler
-								{
-									float clip = GetEntPropFloat(primary, Prop_Send, "m_flEnergy");
-									SetEntPropFloat(primary, Prop_Send, "m_flEnergy", clip+5>15.0?15.0:clip+5.0);
-								}
-								case 730: //beggars bazooka
-								{
-									int primaryAmmo = GetEntProp(primary, Prop_Send, "m_iPrimaryAmmoType");
-									int ammoCount = GetEntProp(attacker, Prop_Data, "m_iAmmo", _, primaryAmmo);
-									SetEntProp(attacker, Prop_Data, "m_iAmmo", ammoCount+1>20?20:ammoCount+1, _, primaryAmmo);
-								}
-								default:
-								{
-									int iAmmoTable = FindSendPropInfo("CTFWeaponBase", "m_iClip1");
-									int clip = GetEntData(primary, iAmmoTable, 4);
-									int max = 4;
-									switch (primaryIndex)
-									{
-										case 228,1085: max = 3; //black box
-										case 414: max = 5; //liberty launcher
-										case 1104: max = 4 + GetEntProp(attacker, Prop_Send, "m_iDecapitations"); //liberty launcher
-									}
-									SetEntData(primary, iAmmoTable, clip+1>max ? max : clip+1, _, true);
-								}
-							}
-						}
-						case TFClass_Pyro:
-						{
-							int max = 200;
-							if (primaryIndex==1178) max = 40;
-							int primaryAmmo = GetEntProp(primary, Prop_Send, "m_iPrimaryAmmoType");
-							int ammoCount = GetEntProp(attacker, Prop_Data, "m_iAmmo", _, primaryAmmo);
-							SetEntProp(attacker, Prop_Data, "m_iAmmo", ammoCount+(max/5)>max ? max : ammoCount+(max/5), _, primaryAmmo);
-						}
-					}
-				}
+			
 				case 214: //Powerjack restore meter
 				{
 					g_meterMel[attacker] = 100.0;
@@ -2582,9 +2545,8 @@ public Action Event_PlayerDeath(Event event, const char[] cName, bool dontBroadc
 					{
 						if (attacker!=victim)
 						{
-							g_condFlags[attacker] &= ~TF_CONDFLAG_HEAT;
-							g_meterMel[attacker] = 6.0;
-							if(weaponIndex==349) g_meterMel[attacker] = 9.0;
+							g_condFlags[attacker] |= TF_CONDFLAG_HEAT;
+							g_meterMel[attacker] = HEAT_TIME;
 							EmitSoundToClient(attacker,"player/recharged.wav");
 						}
 					}
@@ -2731,6 +2693,38 @@ public Action Event_BuildObject(Event event, const char[] cName, bool dontBroadc
 					g_sapperTime[building] = 3.0;
 					TF2_AddCondition(user,TFCond_SpeedBuffAlly,3.1);
 				}
+			}
+		}
+	}
+	return Plugin_Continue;
+}
+
+public Action Event_BuildingHealed(Event event, const char[] cName, bool dontBroadcast)
+{
+	int healer = GetEventInt(event, "healer");
+	int building = GetEventInt(event, "building");
+	int amount = GetEventInt(event, "amount");
+	if (IsValidClient(healer))
+	{
+		int melee = TF2Util_GetPlayerLoadoutEntity(healer, TFWeaponSlot_Melee, true);
+		int meleeIndex = -1;
+		if (melee >= 0) meleeIndex = GetEntProp(melee, Prop_Send, "m_iItemDefinitionIndex");
+		int curr = GetEntPropEnt(healer, Prop_Send, "m_hActiveWeapon");
+		if(curr==melee && meleeIndex==155)
+		{
+			int view = GetEntPropEnt(healer, Prop_Send, "m_hViewModel");
+			int seq = GetEntProp(view, Prop_Send, "m_nSequence");
+			//verify wrench was used
+			if(seq==38||seq==37)
+			{
+				//refund metal for amount healed
+				char[] class = new char[64];
+				if (IsValidEdict(building)) GetEdictClassname(building, class, 64);
+				float ratio = StrContains(class,"teleporter")!=-1 ? 5.0 : 3.0;
+				int spent = RoundToCeil(amount/ratio);
+				int refund = RoundToCeil(spent * 0.33);
+				int metal = GetEntData(healer, FindDataMapInfo(healer, "m_iAmmo") + (3 * 4), 4);
+				SetEntData(healer, FindDataMapInfo(healer, "m_iAmmo") + (3 * 4), metal+refund>200?200:metal+refund, 4);
 			}
 		}
 	}
@@ -2938,7 +2932,7 @@ public void OnGameFrame()
 			else if (g_condFlags[iClient] & TF_CONDFLAG_DIVE) //reset mantreads condition if not jumping
 			{
 				g_condFlags[iClient] &= ~TF_CONDFLAG_DIVE;
-				TF2_AddCondition(iClient,TFCond_SpeedBuffAlly,2.0);
+				// TF2_AddCondition(iClient,TFCond_SpeedBuffAlly,2.0);
 			}
 
 			//neon charge status check
@@ -3099,11 +3093,8 @@ public void OnGameFrame()
 								float meter = g_meterMel[iClient];
 								if (g_meterMel[iClient]>0)
 								{
-									if(meter>10.0)
-										SetHudTextParams(-0.1, -0.1, 0.5, 50, 255, 50, 255);
-									else 
-										SetHudTextParams(-0.1, -0.1, 0.5, 255, RoundFloat(255*(meter/11.0)*(10.0/6.0)), RoundFloat(255*(meter/11.0)*(10.0/6.0)), 255);
-									ShowHudText(iClient,4,"HEAT: %.0f%%",10*meter*(10.0/6.0));
+									SetHudTextParams(-0.1, -0.1, 0.5, 255, 50, 50, 255);
+									ShowHudText(iClient,4,"HEAT: %.0f%%",10*meter*(10.0/HEAT_TIME));
 									
 									if (melee==current)
 									{
@@ -3113,15 +3104,12 @@ public void OnGameFrame()
 										GetEntPropVector(iClient, Prop_Send, "m_vecOrigin", curPos);
 										CreateParticle(iClient,"superrare_burning1",0.015,_,_,eyePos[0]-curPos[0],eyePos[1]-curPos[1],eyePos[2]-curPos[2],_,_,_,true);
 									}
-									if (g_condFlags[iClient] & TF_CONDFLAG_HEAT || meter>6.0)
-										g_meterMel[iClient] -= 0.015;
+									g_meterMel[iClient] -= 0.015;
 								}
-								if (g_meterMel[iClient]<=0 && (g_condFlags[iClient] & TF_CONDFLAG_HEAT == TF_CONDFLAG_HEAT))
+								else if (g_meterMel[iClient]<=0 && g_condFlags[iClient] & TF_CONDFLAG_HEAT)
 								{
 									g_meterMel[iClient]=0.0;
 									g_condFlags[iClient] &= ~TF_CONDFLAG_HEAT;
-									EmitSoundToClient(iClient,"misc/flame_engulf.wav");
-									TF2_IgnitePlayer(iClient,iClient,5.0);
 								}
 							}
 
@@ -3485,15 +3473,16 @@ public void OnGameFrame()
 								float speed = 300.0;
 								if(current==melee) //drain while active
 								{
-									if(power>0) g_meterMel[iClient] = power-0.1875<0?0.0:power-0.1875;
+									if(power>0) g_meterMel[iClient] = power-0.15<0?0.0:power-0.15;
 									speed = 300.0+(45.0*(power/100.0));
 								}
 								else //restore while holstered
 								{
-									if(power<100) g_meterMel[iClient] = power+0.375>100?100.0:power+0.375;
+									if(power<100) g_meterMel[iClient] = power+0.15>100?100.0:power+0.15;
 								}
 								if (TF2_IsPlayerInCondition(iClient,TFCond_SpeedBuffAlly)) speed*=1.35;
-								SetEntPropFloat(iClient, Prop_Send, "m_flMaxspeed", speed); //calculate speed boost
+								if(GetEntPropFloat(iClient, Prop_Send, "m_flMaxspeed")>0) //don't apply during round start
+									SetEntPropFloat(iClient, Prop_Send, "m_flMaxspeed", speed); //calculate speed boost
 							}
 						}
 					}
@@ -4176,6 +4165,37 @@ public void OnGameFrame()
 							ShowHudText(iClient,3,"RADAR %.0f%%",meter);
 						}
 
+						//Diamondback status
+						if (secondaryIndex==525)
+						{
+							if(g_meterSec[iClient]>0)
+							{
+								SetHudTextParams(-0.1, -0.13, 0.5, 255, 255, 255, 255);
+								ShowHudText(iClient,3,"MINICRITS: %d sec",RoundToCeil(g_meterSec[iClient]));
+								if(current==secondary)
+								{
+									if(!TF2_IsPlayerInCondition(iClient,TFCond_CritCola))
+										TF2_AddCondition(iClient,TFCond_CritCola,g_meterSec[iClient]);
+								}
+								else
+								{
+									if(TF2_IsPlayerInCondition(iClient,TFCond_CritCola))
+										TF2_RemoveCondition(iClient,TFCond_CritCola);
+								}
+								g_meterSec[iClient]-=0.015;
+							}
+							else
+							{
+								if(g_meterSec[iClient]<0)
+									g_meterSec[iClient]=0.0;
+								if(TF2_IsPlayerInCondition(iClient,TFCond_CritCola))
+								{
+									SetHudTextParams(-0.1, -0.13, 0.5, 255, 50, 50, 255);
+									ShowHudText(iClient,3,"MINICRITS: %d sec",RoundToCeil(TF2Util_GetPlayerConditionDuration(iClient,TFCond_CritCola)));
+								}
+							}
+						}
+
 						switch (meleeIndex)
 						{
 							case 649: //spy-cicle
@@ -4252,6 +4272,7 @@ public void OnGameFrame()
 			//iron bomber detection
 			int OGweapon = GetEntPropEnt(grenade, Prop_Send, "m_hOriginalLauncher");
 			int weapon = GetEntPropEnt(grenade, Prop_Send, "m_hLauncher");
+			if(!IsValidEdict(OGweapon)) continue;
 			int owner = GetEntPropEnt(OGweapon, Prop_Send, "m_hOwnerEntity");
 			int wepIndex = -1;
 			if (OGweapon != -1) wepIndex = GetEntProp(OGweapon, Prop_Send, "m_iItemDefinitionIndex");
@@ -4661,8 +4682,7 @@ public Action TF2_OnAddCond(int iClient,TFCond &condition,float &time, int &prov
 		}
 		case TFCond_Jarated:
 		{
-			if (time<5.0) //set sleeper jarate time to 2 secs minimum
-				time=3.015;
+			//
 		}
 		case TFCond_UberFireResist,TFCond_UberBulletResist,TFCond_UberBlastResist:
 		{
@@ -5606,6 +5626,20 @@ public Action OnPlayerRunCmd(int iClient, int &buttons, int &impulse, float vel[
 						}
 					}
 				}
+
+				//Diamondback timer
+				if (secondaryIndex==525)
+				{
+					if(curr==secondary && g_meterSec[iClient]>0 && TF2_IsPlayerInCondition(iClient,TFCond_CritCola))
+					{
+						float nextAtk = GetEntPropFloat(secondary, Prop_Send, "m_flNextPrimaryAttack");
+						if ((buttons & IN_ATTACK) && nextAtk <= GetGameTime())
+						{
+							TF2Util_SetPlayerConditionDuration(iClient,TFCond_CritCola,5.1);
+							g_meterSec[iClient]=0.0;
+						}
+					}
+				}
 			}
 			case TFClass_Scout:
 			{
@@ -5634,23 +5668,6 @@ public Action OnPlayerRunCmd(int iClient, int &buttons, int &impulse, float vel[
 					if (buttons & IN_ATTACK2)
 					{
 						buttons &= ~IN_ATTACK2;
-					}
-				}
-				if (meleeIndex==349) //Sun-on-a-stick
-				{
-					if((g_condFlags[iClient] & TF_CONDFLAG_HEAT != TF_CONDFLAG_HEAT) && g_meterMel[iClient] >= 6.0)
-					{
-						float atk = GetEntPropFloat(melee, Prop_Send, "m_flNextPrimaryAttack");
-						if((weapon==melee && melee!=curr) || (melee==curr && 6.015 >= g_meterMel[iClient] && 6.0 < g_meterMel[iClient]) || atk-GetGameTime() > 0.45)
-						{
-							g_meterMel[iClient] = 6.0;
-							g_condFlags[iClient] |= TF_CONDFLAG_HEAT;
-							EmitSoundToClient(iClient,"misc/flame_engulf.wav");
-						}
-						if(g_meterMel[iClient] > 6.0 && melee!=curr)
-						{
-							g_meterMel[iClient] = 6.0;
-						}
 					}
 				}
 				// else if (meleeIndex==44)
@@ -5869,8 +5886,14 @@ public Action PlayerListener(int iClient, const char[] command, int argc)
 			if (StrEqual(command,"taunt") && (StrEqual(args,"0") || StrEqual(args,"")) &&
 			(StrEqual(current,"tf_weapon_lunchbox") || StrEqual(current,"Lunch Box")))
 			{
-				g_condFlags[iClient] |= TF_CONDFLAG_EATING;
-				TF2Attrib_AddCustomPlayerAttribute(iClient, "gesture speed increase", 1.7, 2.0);
+				int secondary = TF2Util_GetPlayerLoadoutEntity(iClient, TFWeaponSlot_Secondary, true);
+				int secondaryIndex = -1;
+				if (secondary != -1) secondaryIndex = GetEntProp(secondary, Prop_Send, "m_iItemDefinitionIndex");
+				if (311 == secondaryIndex || 159 == secondaryIndex || 433 == secondaryIndex)
+				{
+					g_condFlags[iClient] |= TF_CONDFLAG_EATING;
+					TF2Attrib_AddCustomPlayerAttribute(iClient, "gesture speed increase", 1.7, 2.0);
+				}
 				// TF2Attrib_SetByDefIndex(iClient,201,1.7); //revert eating speed
 			}
 		}
@@ -6244,33 +6267,22 @@ public Action OnTraceAttack(int victim, int &attacker, int &inflictor, float &da
 				{
 					switch (primaryIndex)
 					{
-						case 230:  //increase sleeper jarate duration on headshot
+						case 230:  //modify sleeper jarate duration on headshot and unscoped
 						{
-							if (hitgroup == 1)
+							float time = 3.015;
+							if (hitgroup == 1) time = 5.015;
+							if(!TF2_IsPlayerInCondition(attacker,TFCond_Slowed))
 							{
-								if(!TF2_IsPlayerInCondition(attacker,TFCond_Slowed))
-								{
+								time = 2.015;
+								if (hitgroup == 1)
 									TF2_AddCondition(victim,TFCond_MarkedForDeathSilent,0.015,attacker);
-									DataPack pack = new DataPack();
-									pack.Reset();
-									pack.WriteCell(attacker);
-									pack.WriteCell(victim);
-									pack.WriteFloat(5.1);
-									RequestFrame(ApplyPiss,pack);
-								}
 							}
-							else
-							{
-								if(!TF2_IsPlayerInCondition(attacker,TFCond_Slowed))
-								{
-									DataPack pack = new DataPack();
-									pack.Reset();
-									pack.WriteCell(attacker);
-									pack.WriteCell(victim);
-									pack.WriteFloat(2.1);
-									RequestFrame(ApplyPiss,pack);
-								}
-							}
+							DataPack pack = new DataPack();
+							pack.Reset();
+							pack.WriteCell(attacker);
+							pack.WriteCell(victim);
+							pack.WriteFloat(time);
+							RequestFrame(ApplyPiss,pack);
 						}
 						case 1098: //the classic headshot check
 						{
@@ -6579,23 +6591,6 @@ public void OnTakeDamagePost(int victim, int attacker, int inflictor, float dama
 		{
 			case TFClass_Scout:
 			{
-				if (meleeIndex==349)
-				{
-					if (g_condFlags[attacker] & TF_CONDFLAG_HEAT && (damagetype & DMG_IGNITE)) //Sun-On-A-Stick
-					{
-						if (tfVictimClass!=TFClass_Pyro && !TF2_IsPlayerInCondition(victim,TFCond_DeadRingered))
-						{
-							float duration = TF2Util_GetPlayerBurnDuration(victim);
-							float ignition = 5.0; //5 second afterburn
-							if (duration < ignition && tfVictimClass != TFClass_Pyro)
-							{
-								TF2Util_SetPlayerBurnDuration(victim,ignition);
-								g_condFlags[attacker] &= ~TF_CONDFLAG_HEAT;
-								g_meterMel[attacker] = 0.0;
-							}
-						}
-					}
-				}
 				if (valid | tank)
 				{
 					if (primaryIndex==772)
@@ -6740,6 +6735,23 @@ public void OnTakeDamagePost(int victim, int attacker, int inflictor, float dama
 				else
 				{
 					TF2_AddCondition(attacker,TFCond_SpeedBuffAlly,2.0,weapon);
+				}
+			}
+			case 349: //Sun-On-A-Stick ingite during HEAT
+			{
+				if (g_condFlags[attacker] & TF_CONDFLAG_HEAT==TF_CONDFLAG_HEAT && damagetype & DMG_CLUB==DMG_CLUB) //Sun-On-A-Stick
+				{
+					if (tfVictimClass!=TFClass_Pyro && !TF2_IsPlayerInCondition(victim,TFCond_DeadRingered))
+					{
+						float duration = TF2Util_GetPlayerBurnDuration(victim);
+						float ignition = 5.0; //5 second afterburn
+						if (duration < ignition)
+						{
+							TF2Util_SetPlayerBurnDuration(victim,ignition);
+							g_condFlags[attacker] &= ~TF_CONDFLAG_HEAT;
+							g_meterMel[attacker] = 0.0;
+						}
+					}
 				}
 			}
 		}
@@ -7052,10 +7064,9 @@ public Action OnTakeDamage(int victim, int &attacker, int &inflictor, float &dam
 				if (weaponIndex==349) //Sun-On-A-Stick
 				{
 					//add ignite if HEAT is active
-					if ((g_condFlags[attacker] & TF_CONDFLAG_HEAT && !(damagetype & DMG_BURN)))
+					if (g_condFlags[attacker] & TF_CONDFLAG_HEAT==TF_CONDFLAG_HEAT && damagetype & DMG_CLUB==DMG_CLUB)
 					{
 						damagetype |= DMG_IGNITE; //cap ignition up to 768 hu
-						g_meterMel[attacker] += 0.03;
 					}
 					if ((damagetype & DMG_BURN) && !tank)
 					{
@@ -7153,12 +7164,9 @@ public Action OnTakeDamage(int victim, int &attacker, int &inflictor, float &dam
 						{
 							if (TF2_IsPlayerInCondition(attacker,TFCond_MarkedForDeathSilent) && !TF2_IsPlayerInCondition(victim,TFCond_Ubercharged)&&!TF2_IsPlayerInCondition(victim,TFCond_UberchargeFading)&&!TF2_IsPlayerInCondition(victim,TFCond_UberchargedCanteen))
 							{
-								if (damage < GetClientHealth(victim)) //only apply mark to victim that lives
-								{
-									g_meterMel[attacker] = 1.0;
-									TF2_AddCondition(victim,TFCond_MarkedForDeath,3.1);
-									TF2_RemoveCondition(attacker,TFCond_MarkedForDeathSilent);
-								}
+								g_meterMel[attacker] = 1.0;
+								TF2_AddCondition(victim,TFCond_MarkedForDeath,3.1);
+								TF2_RemoveCondition(attacker,TFCond_MarkedForDeathSilent);
 							}
 						}
 					}
@@ -7221,8 +7229,11 @@ public Action OnTakeDamage(int victim, int &attacker, int &inflictor, float &dam
 					{
 						if (!(damagetype&DMG_HALF_FALLOFF) && !(damagetype&DMG_BURN) && victim != attacker && !tank)
 						{
-							TF2_RemoveCondition(victim,TFCond_Dazed); //negate stun on scorch shot
-							TF2_AddCondition(victim,TFCond_ImmuneToPushback,0.015,attacker); //negate knockback of scorch shot
+							if(!TF2_IsPlayerInCondition(victim,TFCond_OnFire) && !TF2_IsPlayerInCondition(victim,TFCond_BurningPyro)) //for non-burning targets
+							{
+								TF2_RemoveCondition(victim,TFCond_Dazed); //negate stun on scorch shot
+								TF2_AddCondition(victim,TFCond_ImmuneToPushback,0.015,attacker); //negate knockback of scorch shot
+							}
 						}
 					}
 					case 595: //manmelter
@@ -8324,13 +8335,14 @@ public Action updateGlow(Handle timer, int client)
 public void updateHeads(int client)
 {
 	int heads = GetEntProp(client, Prop_Send, "m_iDecapitations");
-	if (TF2_IsPlayerInCondition(client,TFCond_SpawnOutline)) heads = 0;
+	// if (TF2_IsPlayerInCondition(client,TFCond_SpawnOutline)) heads = 0;
 	int melee = TF2Util_GetPlayerLoadoutEntity(client, TFWeaponSlot_Melee, true);
+	PrintToChat(client,"heads %d",heads);
 	if (heads>4)
 		heads = 4; //cap heads 
 	float healthPenalty = heads*-15.0;
 	TF2Attrib_SetByDefIndex(melee,125,healthPenalty-15.0);
-	if (TF2_IsPlayerInCondition(client,TFCond_SpawnOutline)) TF2Util_TakeHealth(client,200.0);
+	if (g_condFlags[client]&TF_CONDFLAG_INSPAWN) TF2Util_TakeHealth(client,200.0);
 }
 
 public void updateShield(DataPack pack)
