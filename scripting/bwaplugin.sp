@@ -2079,7 +2079,6 @@ public Action Event_PlayerDeath(Event event, const char[] cName, bool dontBroadc
 						{
 							int heads = GetEntProp(attacker, Prop_Send, "m_iDecapitations");
 							int vicheads = GetEntProp(victim, Prop_Send, "m_iDecapitations");
-							PrintToChat(attacker,"finish %d %d",heads,vicheads);
 							SetEntProp(attacker, Prop_Send, "m_iDecapitations",heads+1+vicheads);
 							RequestFrame(updateHeads,attacker);
 							TF2_AddCondition(attacker,TFCond_SpeedBuffAlly,2.1);
@@ -2186,7 +2185,6 @@ public Action Event_PlayerDeath(Event event, const char[] cName, bool dontBroadc
 					{
 						int heads = GetEntProp(attacker, Prop_Send, "m_iDecapitations");
 						int vicheads = GetEntProp(victim, Prop_Send, "m_iDecapitations");
-						PrintToChat(attacker,"bash %d %d",heads,vicheads);
 						SetEntProp(attacker, Prop_Send, "m_iDecapitations",heads+1+vicheads);
 						RequestFrame(updateHeads,attacker);
 						TF2_AddCondition(attacker,TFCond_SpeedBuffAlly,2.1);
@@ -2326,8 +2324,6 @@ public Action Event_PlayerDeath(Event event, const char[] cName, bool dontBroadc
 				}
 				case 132,266,482,1082: //eyelander
 				{
-					int heads = GetEntProp(attacker, Prop_Send, "m_iDecapitations");
-					SetEntProp(attacker, Prop_Send, "m_iDecapitations", heads);
 					RequestFrame(updateHeads,attacker);
 				}
 				case 356: //Kunai health on kill
@@ -8338,7 +8334,6 @@ public void updateHeads(int client)
 	int heads = GetEntProp(client, Prop_Send, "m_iDecapitations");
 	// if (TF2_IsPlayerInCondition(client,TFCond_SpawnOutline)) heads = 0;
 	int melee = TF2Util_GetPlayerLoadoutEntity(client, TFWeaponSlot_Melee, true);
-	PrintToChat(client,"heads %d",heads);
 	if (heads>4)
 		heads = 4; //cap heads 
 	float healthPenalty = heads*-15.0;
