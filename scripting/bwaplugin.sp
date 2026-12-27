@@ -85,7 +85,7 @@ float HAND_MAX = 8.0;
 float PRESSURE_TIME = 8.0;
 float PRESSURE_FORCE = 2.25;
 float PRESSURE_COST = 33.33;
-float HYPE_COST = 15.0;
+float HYPE_COST = 24.5;
 float HEAT_TIME= 6.0;
 #define TF_CONDFLAG_VACCMIN			(1 << 0)
 #define TF_CONDFLAG_VACCMED			(1 << 1)
@@ -116,7 +116,7 @@ float HEAT_TIME= 6.0;
 #define TF_CONDFLAG_DIVE			(1 << 26)
 #define TF_CONDFLAG_RAZOR			(1 << 27)
 // #define TF_CONDFLAG_BONKED			(1 << 28)
-// #define TF_CONDFLAG_HOLSTER			(1 << 29)
+#define TF_CONDFLAG_HOLSTER			(1 << 29)
 #define TF_CONDFLAG_LOSER			(1 << 30)
 #define TF_CONDFLAG_GRAV			(1 << 31)
 // #define TF_CONDFLAG_???			(1 << 32)
@@ -603,11 +603,11 @@ public Action Event_PlayerSpawn(Handle hEvent, const char[] cName, bool dontBroa
 		pack.WriteCell(iClient);
 		pack.WriteString(event);
 		float time=0.1;
-		if (IsFakeClient(iClient))
-		{
-			time=0.33;
-			CreateTimer(0.25,BotWeapons,iClient);
-		}
+		// if (IsFakeClient(iClient))
+		// {
+		time=0.33;
+		CreateTimer(0.25,CheckWeapons,iClient);
+		// }
 		CreateTimer(time,PlayerSpawn,pack);
 	}
 
@@ -616,34 +616,28 @@ public Action Event_PlayerSpawn(Handle hEvent, const char[] cName, bool dontBroa
 	SetCommandFlags("r_screenoverlay", GetCommandFlags("r_screenoverlay") | FCVAR_CHEAT);
 	return Plugin_Changed;
 }
-public Action BotWeapons(Handle timer, int iClient)
+public Action CheckWeapons(Handle timer, int iClient)
 {
 	if (IsValidClient(iClient))
 	{
-		if (IsFakeClient(iClient))
+		int primary = TF2Util_GetPlayerLoadoutEntity(iClient, TFWeaponSlot_Primary, true);
+		int secondary = TF2Util_GetPlayerLoadoutEntity(iClient, TFWeaponSlot_Secondary, true);
+		int melee = TF2Util_GetPlayerLoadoutEntity(iClient, TFWeaponSlot_Melee, true);
+		char class1[64],class2[64],class3[64];
+		if (IsValidEdict(primary))
 		{
-			int primary = TF2Util_GetPlayerLoadoutEntity(iClient, TFWeaponSlot_Primary, true);
-			int secondary = TF2Util_GetPlayerLoadoutEntity(iClient, TFWeaponSlot_Secondary, true);
-			int melee = TF2Util_GetPlayerLoadoutEntity(iClient, TFWeaponSlot_Melee, true);
-			char class1[64],class2[64],class3[64];
-			if (IsValidEdict(primary))
-			{
-				int primaryIndex = GetEntProp(primary, Prop_Send, "m_iItemDefinitionIndex");
-				GetEntityClassname(primary,class1,64);
-				TF2Items_OnGiveNamedItem_Post(iClient, class1, primaryIndex, GetEntProp(primary, Prop_Send, "m_iEntityLevel"), GetEntProp(primary, Prop_Send, "m_iEntityQuality"), primary);
-			}
-			if (IsValidEdict(secondary))
-			{
-				int secondaryIndex = GetEntProp(secondary, Prop_Send, "m_iItemDefinitionIndex");
-				GetEntityClassname(secondary,class2,64);
-				TF2Items_OnGiveNamedItem_Post(iClient, class2, secondaryIndex, GetEntProp(secondary, Prop_Send, "m_iEntityLevel"), GetEntProp(secondary, Prop_Send, "m_iEntityQuality"), secondary);
-			}
-			if (IsValidEdict(melee))
-			{
-				int meleeIndex = GetEntProp(melee, Prop_Send, "m_iItemDefinitionIndex");
-				GetEntityClassname(melee,class3,64);
-				TF2Items_OnGiveNamedItem_Post(iClient, class3, meleeIndex, GetEntProp(melee, Prop_Send, "m_iEntityLevel"), GetEntProp(melee, Prop_Send, "m_iEntityQuality"), melee);
-			}
+			GetEntityClassname(primary,class1,64);
+			TF2Items_OnGiveNamedItem_Post(iClient, class1, GetEntProp(primary, Prop_Send, "m_iItemDefinitionIndex"), GetEntProp(primary, Prop_Send, "m_iEntityLevel"), GetEntProp(primary, Prop_Send, "m_iEntityQuality"), primary);
+		}
+		if (IsValidEdict(secondary))
+		{
+			GetEntityClassname(secondary,class2,64);
+			TF2Items_OnGiveNamedItem_Post(iClient, class2, GetEntProp(secondary, Prop_Send, "m_iItemDefinitionIndex"), GetEntProp(secondary, Prop_Send, "m_iEntityLevel"), GetEntProp(secondary, Prop_Send, "m_iEntityQuality"), secondary);
+		}
+		if (IsValidEdict(melee))
+		{
+			GetEntityClassname(melee,class3,64);
+			TF2Items_OnGiveNamedItem_Post(iClient, class3, GetEntProp(melee, Prop_Send, "m_iItemDefinitionIndex"), GetEntProp(melee, Prop_Send, "m_iEntityLevel"), GetEntProp(melee, Prop_Send, "m_iEntityQuality"), melee);
 		}
 	}
 	return Plugin_Changed;
@@ -1441,6 +1435,7 @@ public void TF2Items_OnGiveNamedItem_Post(int iClient, char[] cName, int itemInd
 			case 448:
 			{
 				TF2Attrib_SetByDefIndex(item,97,0.85); //reload speed bonus
+				TF2Attrib_SetByDefIndex(item,125,-15.0); //max health additive penalty
 			}
 			//Dragon's Fury
 			case 1178:
@@ -2071,7 +2066,7 @@ public Action Event_PlayerDeath(Event event, const char[] cName, bool dontBroadc
 						case 214: //powerjack, health and meter
 						{
 							SetHudTextParams(0.1, -0.16, 1.0, 255, 255, 255, 255);
-							ShowHudText(attacker,4,"+50 HP");
+							ShowHudText(attacker,5,"+50 HP");
 							TF2Util_TakeHealth(attacker,50.0);
 							g_meterMel[attacker] = 100.0;
 						}
@@ -2095,7 +2090,7 @@ public Action Event_PlayerDeath(Event event, const char[] cName, bool dontBroadc
 							float healing = currHealth > maxHealth/2.0 ? (currHealth > maxHealth ? maxHealth/4.0 : maxHealth/(4.0-(maxHealth/currHealth))) : maxHealth/2.0;
 							if (healing+currHealth>maxHealth*1.5) healing = maxHealth*1.5 - currHealth;
 							SetHudTextParams(0.1, -0.16, 1.0, 255, 255, 255, 255);
-							ShowHudText(attacker,4,"+%.0f HP",healing);
+							ShowHudText(attacker,5,"+%.0f HP",healing);
 							TF2Util_TakeHealth(attacker,healing,TAKEHEALTH_IGNORE_MAXHEALTH);
 							int kills = GetEntProp(attacker, Prop_Send, "m_iKillCountSinceLastDeploy");
 							SetEntProp(attacker, Prop_Send, "m_iKillCountSinceLastDeploy",kills+1);
@@ -2111,7 +2106,7 @@ public Action Event_PlayerDeath(Event event, const char[] cName, bool dontBroadc
 						case 310: //warrior's spirit
 						{
 							SetHudTextParams(0.1, -0.16, 1.0, 255, 255, 255, 255);
-							ShowHudText(attacker,4,"+60 HP");
+							ShowHudText(attacker,5,"+60 HP");
 							TF2Util_TakeHealth(attacker,60.0);
 							int kills = GetEntProp(attacker, Prop_Send, "m_iKillCountSinceLastDeploy");
 							SetEntProp(attacker, Prop_Send, "m_iKillCountSinceLastDeploy",kills+1);
@@ -2155,6 +2150,10 @@ public Action Event_PlayerDeath(Event event, const char[] cName, bool dontBroadc
 						case 460: //enforcer disguise on kill
 						{
 							RequestFrame(SetDisguise,attacker);
+						}
+						case 415: //Reserve Shooter, speed up holster
+						{
+							g_condFlags[attacker] |= TF_CONDFLAG_HOLSTER;
 						}
 						case 939: //spooky skeleton
 						{
@@ -2201,7 +2200,7 @@ public Action Event_PlayerDeath(Event event, const char[] cName, bool dontBroadc
 						float healing = currHealth > maxHealth/2.0 ? (currHealth > maxHealth ? maxHealth/4.0 : maxHealth/(4.0-(maxHealth/currHealth))) : maxHealth/2.0;
 						if (healing+currHealth>maxHealth*1.5) healing = maxHealth*1.5 - currHealth;
 						SetHudTextParams(0.1, -0.16, 1.0, 255, 255, 255, 255);
-						ShowHudText(attacker,4,"+%.0f HP",healing);
+						ShowHudText(attacker,5,"+%.0f HP",healing);
 						TF2Util_TakeHealth(attacker,healing,TAKEHEALTH_IGNORE_MAXHEALTH);
 					}
 
@@ -2263,7 +2262,13 @@ public Action Event_PlayerDeath(Event event, const char[] cName, bool dontBroadc
 								SetEntData(primary, iAmmoTable, clip+1>max ? max : clip+1, _, true);
 							}
 						}
-						
+					}
+				}
+				case 163: //crit-a-cola reload
+				{
+					if (TF2_IsPlayerInCondition(attacker,TFCond_CritCola))
+					{
+						RequestFrame(ReloadCritCola,attacker);
 					}
 				}
 			}
@@ -2273,7 +2278,7 @@ public Action Event_PlayerDeath(Event event, const char[] cName, bool dontBroadc
 			{
 				if (customKill == TF_CUSTOM_BACKSTAB)
 				{
-					float time = 20.1;
+					float time = 15.1;
 					if (g_bIsMVM) //add mvm crits on kill
 					{
 						Address addr = TF2Attrib_GetByName(melee, "critboost on kill");
@@ -2332,17 +2337,18 @@ public Action Event_PlayerDeath(Event event, const char[] cName, bool dontBroadc
 					{
 						// Address addr = TF2Attrib_GetByDefIndex(melee,125);
 						float health = g_meterMel[attacker];
-						float diff = GetGameTime() - GetEntDataFloat(attacker,LAST_DAMAGE);
-						float scale = diff > 15 ? 1.0 : (diff < 10 ? 3.0 : 3-2*(diff-10)/5);
+						float diff = GetGameTime() - g_critHealReset[attacker];
+						float scale = diff > 10 ? 1.0 : 1.0 + 2.0*((10.0-diff)/10.0);
 						health = health > 120/scale ? 120/scale : health;
 						float currHP = GetClientHealth(attacker)+0.0;
 						health = currHP+health>210 ? 210-currHP : health;
 
 						SetHudTextParams(0.1, -0.16, 1.0, 255, 255, 255, 255);
-						ShowHudText(attacker,4,"+%.0f HP",health);
+						ShowHudText(attacker,5,"+%.0f HP",health);
 						TF2Util_TakeHealth(attacker,health,TAKEHEALTH_IGNORE_MAXHEALTH);
 						g_meterMel[attacker] = 0.0;
-						SetEntDataFloat(attacker,LAST_DAMAGE,GetGameTime(),true); //set last damage time back
+						g_critHealReset[attacker] = GetGameTime();
+						// SetEntDataFloat(attacker,LAST_DAMAGE,GetGameTime(),true); //set last damage time back
 					}
 				}
 				case 649: //Spy-Cicle on kill
@@ -2425,7 +2431,7 @@ public Action Event_PlayerDeath(Event event, const char[] cName, bool dontBroadc
 						float healing = currHealth > maxHealth/2.0 ? (currHealth > maxHealth ? maxHealth/4.0 : maxHealth/(4.0-(maxHealth/currHealth))) : maxHealth/2.0;
 						if (healing+currHealth>maxHealth*1.5) healing = maxHealth*1.5 - currHealth;
 						SetHudTextParams(0.1, -0.16, 1.0, 255, 255, 255, 255);
-						ShowHudText(attacker,4,"+%.0f HP",healing);
+						ShowHudText(attacker,5,"+%.0f HP",healing);
 						TF2Util_TakeHealth(attacker,healing,TAKEHEALTH_IGNORE_MAXHEALTH);
 					}
 				}
@@ -2438,18 +2444,17 @@ public Action Event_PlayerDeath(Event event, const char[] cName, bool dontBroadc
 						EmitAmbientSound("player/taunt_bell.wav",victimPos,victim,SNDLEVEL_MINIBIKE);
 					}
 				}
-				case 425: //Family Business
+				case 214: //Powerjack restore meter
 				{
-					g_spawnHealth[victim] = attacker;
+					g_meterMel[attacker] = 100.0;
+				}
+				case 415: //Reserve Shooter, speed up holster
+				{
+					g_condFlags[attacker] |= TF_CONDFLAG_HOLSTER;
 				}
 				case 939: //spooky skeleton
 				{
 					if ((IS_HALLOWEEN) && attacker!=victim) RequestFrame(SpawnSpooky,victim);
-				}
-			
-				case 214: //Powerjack restore meter
-				{
-					g_meterMel[attacker] = 100.0;
 				}
 			}
 
@@ -2517,9 +2522,13 @@ public Action Event_PlayerDeath(Event event, const char[] cName, bool dontBroadc
 				{
 					TF2Util_TakeHealth(attacker,15.0);
 					SetHudTextParams(0.1, -0.16, 1.0, 255, 255, 255, 255);
-					ShowHudText(attacker,2,"+15 HP");
+					ShowHudText(attacker,5,"+15 HP");
 					if (TF2_GetClientTeam(attacker) == TFTeam_Red) CreateParticle(attacker,"healthgained_red_large",1.0,_,_,_,_,80.0,_,false,false);
 					else CreateParticle(attacker,"healthgained_blu_large",1.0,_,_,_,_,80.0,_,false,false);
+				}
+				case 425: //Family Business
+				{
+					g_spawnHealth[victim] = attacker;
 				}
 			}
 
@@ -3121,65 +3130,59 @@ public void OnGameFrame()
 								if (clientFlags & FL_ONGROUND == FL_ONGROUND)
 								{
 									g_jumpCount[iClient]=0;
-									if (TF2Util_GetPlayerConditionDuration(iClient,TFCond_MarkedForDeathSilent)==-1)
-									{
-										if (TF2Util_GetPlayerConditionProvider(iClient,TFCond_MarkedForDeathSilent)==iClient)
-										{
-											TF2Util_SetPlayerConditionDuration(iClient,TFCond_MarkedForDeathSilent,2.0);
-										}
-									}
 								}
 								else
 								{
 									if (!TF2_IsPlayerInCondition(iClient,TFCond_CritCola)) //unless in crit-a-cola
 									{
-										if (hype>=HYPE_COST*(g_jumpCount[iClient]+1))
-										{
-											// if (current==melee && GetEntPropFloat(secondary, Prop_Send, "m_flNextPrimaryAttack")<=GetGameTime() && meleeIndex==450 && jumps>0)
-											// 	jumps-=1;
-											if (jumps==1)
+										if (((meleeIndex!=450 || current!=melee) && g_jumpCount[iClient]>0) != (meleeIndex==450 && current==melee && g_jumpCount[iClient]>1))
+										{ //start using hype after double jump is used (or after triple jump if available)
+											if (hype>=HYPE_COST)
 											{
-												SetEntProp(iClient, Prop_Send,"m_iAirDash",0);
-												hype-=HYPE_COST*(g_jumpCount[iClient]+1);
-												SetEntPropFloat(iClient, Prop_Send,"m_flHypeMeter",hype);
-												float pos[3];
-												GetClientEyePosition(iClient,pos);
-												EmitAmbientSound("misc/banana_slip.wav",pos,iClient,_,_,0.5);
-												g_jumpCount[iClient]++;
+												if (jumps==1) //extra jump used
+												{
+													SetEntProp(iClient, Prop_Send,"m_iAirDash",0); //reset airdash for allowing extra jumps
+													hype-=HYPE_COST;
+													SetEntPropFloat(iClient, Prop_Send,"m_flHypeMeter",hype);
+													float pos[3];
+													GetClientEyePosition(iClient,pos);
+													EmitAmbientSound("misc/banana_slip.wav",pos,iClient,_,_,0.5);
+													g_jumpCount[iClient]++;
+												}
 											}
 										}
 										else
 										{
-											// if (current==melee && GetEntPropFloat(secondary, Prop_Send, "m_flNextPrimaryAttack")<=GetGameTime() && meleeIndex==450 && jumps>0)
-											// 	jumps-=1;
-											if (jumps==1)
+											if(meleeIndex==450 && current==melee && g_jumpCount[iClient]==1 && jumps==1) //atomizer triple jump during hype
+												jumps++;
+											if (jumps>0 && g_jumpCount[iClient]!=jumps)
 											{
-												TF2_AddCondition(iClient,TFCond_MarkedForDeathSilent,_,iClient);
+												g_jumpCount[iClient]++;
+												if (TF2_IsPlayerInCondition(iClient,TFCond_CritHype))
+												{
+													SetEntProp(iClient, Prop_Send,"m_iAirDash",0); //reset airdash for allowing extra jumps
+												}
 											}
 										}
-										// else
-										// {
-										// 	if (jumps==0) SetEntProp(iClient, Prop_Send,"m_iAirDash",1);
-										// }
 									}
 									else
 									{
 										if (TF2_IsPlayerInCondition(iClient,TFCond_CritHype))
-										{
 											SetEntProp(iClient, Prop_Send,"m_iAirDash",6);
-										}
 									}
 								}
 								
-								if (hype>=HYPE_COST*(g_jumpCount[iClient]+1) && !TF2_IsPlayerInCondition(iClient,TFCond_CritHype))
-								{
+								if (hype>=HYPE_COST && !TF2_IsPlayerInCondition(iClient,TFCond_CritHype))
 									TF2_AddCondition(iClient,TFCond_CritHype);
-								}
 								else if (TF2_IsPlayerInCondition(iClient,TFCond_CritHype))
 								{
 									if (hype<99.9) SetEntPropFloat(iClient, Prop_Send,"m_flHypeMeter",hype+0.1415);
-									if (hype<HYPE_COST*(g_jumpCount[iClient]+1))
+									if (hype<HYPE_COST)
+									{
 										TF2_RemoveCondition(iClient,TFCond_CritHype);
+										g_jumpCount[iClient]=2;
+										SetEntProp(iClient, Prop_Send,"m_iAirDash",6);
+									}
 								}
 							}
 							//manage baby face
@@ -3478,7 +3481,7 @@ public void OnGameFrame()
 									if(power<100) g_meterMel[iClient] = power+0.15>100?100.0:power+0.15;
 								}
 								if (TF2_IsPlayerInCondition(iClient,TFCond_SpeedBuffAlly)) speed*=1.35;
-								if(GetEntPropFloat(iClient, Prop_Send, "m_flMaxspeed")>0) //don't apply during round start
+								if(GetEntPropFloat(iClient, Prop_Send, "m_flMaxspeed")>5) //don't apply during round start
 									SetEntPropFloat(iClient, Prop_Send, "m_flMaxspeed", speed); //calculate speed boost
 							}
 						}
@@ -4243,8 +4246,8 @@ public void OnGameFrame()
 							}
 							case 356: //Kunai max HP drain
 							{
-								float diff = GetGameTime() - GetEntDataFloat(iClient,LAST_DAMAGE);
-								float scale = diff > 15 ? 1.0 : (diff < 10 ? 3.0 : 3-2*(diff-10)/5);
+								float diff = GetGameTime() - g_critHealReset[iClient];
+								float scale = diff > 10 ? 1.0 : 1.0 + 2.0*((10.0-diff)/10.0);
 								SetHudTextParams(-0.1, -0.1, 0.5, 255, 255, 255, 255);
 								ShowHudText(iClient,4,"Recovery: %.0f%",100.0/scale);
 							}
@@ -4821,7 +4824,7 @@ public Action TF2_OnRemoveCond(int iClient,TFCond &condition,float &time, int &p
 		case TFCond_CritHype: //block Soda hype
 		{
 			float hype = GetEntPropFloat(iClient, Prop_Send,"m_flHypeMeter");
-			if (hype>=(HYPE_COST*(Pow(2.0,g_jumpCount[iClient]+0.0))))
+			if (hype>=HYPE_COST)
 			{
 				return Plugin_Handled;
 			}
@@ -5632,7 +5635,7 @@ public Action OnPlayerRunCmd(int iClient, int &buttons, int &impulse, float vel[
 						float nextAtk = GetEntPropFloat(secondary, Prop_Send, "m_flNextPrimaryAttack");
 						if ((buttons & IN_ATTACK) && nextAtk <= GetGameTime())
 						{
-							TF2Util_SetPlayerConditionDuration(iClient,TFCond_CritCola,5.1);
+							TF2Util_SetPlayerConditionDuration(iClient,TFCond_CritCola,3.1);
 							g_meterSec[iClient]=0.0;
 						}
 					}
@@ -5803,6 +5806,11 @@ public Action OnPlayerRunCmd(int iClient, int &buttons, int &impulse, float vel[
 			if (primary==curr) speed = g_holsterPri[iClient];
 			else if (secondary==curr) speed = g_holsterSec[iClient];
 			else if (melee==curr) speed = g_holsterMel[iClient];
+			//reserve shooter hoslter buff
+			if(g_condFlags[iClient] & TF_CONDFLAG_HOLSTER)
+			{
+				speed *= 0.5;
+			}
 			g_holstering[iClient] = 1.0;
 
 			TF2Attrib_SetByDefIndex(iClient,177,speed);
@@ -5817,6 +5825,11 @@ public Action OnPlayerRunCmd(int iClient, int &buttons, int &impulse, float vel[
 			{
 				TF2Attrib_SetByDefIndex(iClient,177,1.0);
 				g_holstering[iClient] = 0.0;
+				//remove reserve shooter hoslter buff
+				if(g_condFlags[iClient] & TF_CONDFLAG_HOLSTER)
+				{
+					g_condFlags[iClient] &= ~TF_CONDFLAG_HOLSTER;
+				}
 			}
 		}
 		if (weapon==melee && g_consecHits[iClient]!=-1) //reset melee combo when pulled out
@@ -6558,6 +6571,12 @@ public void OnTakeDamagePost(int victim, int attacker, int inflictor, float dama
 					RequestFrame(BleedBuff,pack);
 				}
 			}
+
+			//kunai reset meter on damage taken
+			if (meleeIndex==356)
+			{
+				g_critHealReset[victim] = GetGameTime();
+			}
 		}
 	}
 
@@ -6686,7 +6705,7 @@ public void OnTakeDamagePost(int victim, int attacker, int inflictor, float dama
 					float healing = dist < 256.0 ? 10.0 : 9.0*((1024-dist)/768.0) + 1.0;
 					TF2Util_TakeHealth(attacker,healing);
 					SetHudTextParams(0.1, -0.16, 1.0, 255, 255, 255, 255);
-					ShowHudText(attacker,2,"+%.0f HP",healing);
+					ShowHudText(attacker,5,"+%.0f HP",healing);
 					if (TF2_GetClientTeam(attacker) == TFTeam_Red) CreateParticle(attacker,"healthgained_red",1.0,_,_,_,_,80.0,_,false,false);
 					else CreateParticle(attacker,"healthgained_blu",1.0,_,_,_,_,80.0,_,false,false);
 				}
@@ -7240,7 +7259,13 @@ public Action OnTakeDamage(int victim, int &attacker, int &inflictor, float &dam
 							if (damagetype & DMG_BULLET && victim != attacker && victim != inflictor)
 							{
 								//reward crit progress
-								g_meterSec[attacker]+=33.3;
+								if (TF2Util_GetPlayerBurnDuration(victim)>0)
+								{
+									RequestFrame(ExtinguishEnemy,victim);
+									g_meterSec[attacker]+=100.0;
+								}
+								else
+									g_meterSec[attacker]+=33.3;
 							}
 						}
 					}
@@ -8090,11 +8115,19 @@ public void MoveKit(int entity)
 		if (secondary >= 0) secondaryIndex = GetEntProp(secondary, Prop_Send, "m_iItemDefinitionIndex");
 		if (secondaryIndex == 425) //family business pack
 		{
-			float position[3];
-			GetClientEyePosition(attacker,position);
-			TeleportEntity(entity,position,_,_);
-			AcceptEntityInput(entity,"Disable");
-			CreateTimer(0.75,EnableKit,entity);
+			int current = GetEntPropEnt(attacker, Prop_Send, "m_hActiveWeapon");
+			if(current==secondary)
+			{
+				float position[3];
+				GetClientEyePosition(attacker,position);
+				TeleportEntity(entity,position,_,_);
+				AcceptEntityInput(entity,"Disable");
+				CreateTimer(0.75,EnableKit,entity);
+			}
+			else //wait this shouldn't spawn
+			{
+				AcceptEntityInput(entity,"Kill");
+			}
 		}
 	}
 }
@@ -8177,7 +8210,7 @@ public Action Event_PickUpHealth(int entity, int other)
 					float heal = health+25.0 < 185 ? 25.0 : 185.0-health;
 					TF2Util_TakeHealth(other,heal,TAKEHEALTH_IGNORE_MAXHEALTH);
 					SetHudTextParams(0.1, -0.16, 0.1, 255, 255, 255, 255);
-					ShowHudText(other,4,"+%.0f HP",heal);
+					ShowHudText(other,5,"+%.0f HP",heal);
 					EmitSoundToClient(other,"items/smallmedkit1.wav");
 					AcceptEntityInput(entity,"Kill");
 				}
@@ -8232,7 +8265,7 @@ void MeltKnife(int iClient, int melee, float time)
 	
 	g_condFlags[iClient] |= TF_CONDFLAG_INFIRE;
 	SetHudTextParams(0.1, -0.16, 0.1, 255, 255, 255, 255);
-	ShowHudText(iClient,4,"+20 HP");
+	ShowHudText(iClient,5,"+20 HP");
 	TF2Util_TakeHealth(iClient,20.0);
 
 	SetCommandFlags("r_screenoverlay", GetCommandFlags("r_screenoverlay") & ~FCVAR_CHEAT);
@@ -10096,7 +10129,7 @@ Action needleTouch(int entity, int other)
 							if (wepIndex==36) //Blutsauger heal on recovery
 							{
 								SetHudTextParams(0.1, -0.16, 0.1, 255, 255, 255, 255);
-								ShowHudText(owner,2,"+10 HP");
+								ShowHudText(owner,5,"+10 HP");
 								TF2Util_TakeHealth(owner,10.0);
 							}
 						}
@@ -10622,6 +10655,28 @@ void ApplyPiss(DataPack pack)
 	if(IsValidClient(victim) && IsValidClient(attacker))
 	{
 		if(IsPlayerAlive(victim)) TF2_AddCondition(victim,TFCond_Jarated,duration,attacker);
+	}
+}
+
+void ReloadCritCola(int attacker)
+{
+	if (IsValidClient(attacker))
+	{
+		int primary = TF2Util_GetPlayerLoadoutEntity(attacker, TFWeaponSlot_Primary, true);
+		int primaryIndex = -1;
+		if (primary >= 0) primaryIndex = GetEntProp(primary, Prop_Send, "m_iItemDefinitionIndex");
+		//clip-size
+		int max = 6;
+		switch (primaryIndex)
+		{
+			case 45,448,1078: max = 2;
+			case 220,772: max = 4;
+			case 1103: max = 8;
+		}
+		//get clip and reload
+		int iAmmoTable = FindSendPropInfo("CTFWeaponBase", "m_iClip1");
+		int clip = GetEntData(primary, iAmmoTable, 4);
+		SetEntData(primary, iAmmoTable, clip+1>max ? max : clip+1, _, true);
 	}
 }
 
